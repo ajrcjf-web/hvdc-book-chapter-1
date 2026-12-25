@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulator 3: scenarios and stability</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#18222d; --muted:#5b6876; --rule:#d5dbe1;
+  --accent:#0b6a8f; --accent-soft:#dcedf4;
+  --ok:#2c7a4b; --warn:#b26a00; --crit:#c0342b; --off:#9aa5b0;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#6b3fa0;
+  --display:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11171d; --surface:#1a222b; --ink:#e6ebf0; --muted:#97a4b1; --rule:#2e3944;
+    --accent:#5cb8dc; --accent-soft:#1d3a48;
+    --ok:#5fbf85; --warn:#e3a13c; --crit:#f0746a; --off:#5d6a77;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#b99be6;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11171d; --surface:#1a222b; --ink:#e6ebf0; --muted:#97a4b1; --rule:#2e3944;
+  --accent:#5cb8dc; --accent-soft:#1d3a48;
+  --ok:#5fbf85; --warn:#e3a13c; --crit:#f0746a; --off:#5d6a77;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#b99be6;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+.wrap{max-width:1260px;margin:0 auto;padding:18px 16px 40px;display:flex;flex-direction:column;gap:14px}
+header.top{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+.crumbs{font-size:13px;color:var(--muted)} .crumbs a{color:var(--accent)}
+h1{font-family:var(--display);font-size:26px;font-weight:600;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-size:14px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin:0;color:var(--muted)}
+h3{font-size:13px;font-weight:600;margin:0}
+.formula{font-family:var(--mono);font-size:14px;color:var(--muted)} .formula b{color:var(--ink);font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:14px 16px}
+.col{display:flex;flex-direction:column;gap:10px}
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:14px;align-items:start}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:13px;padding:6px 12px;border-radius:4px;border:1px solid var(--accent);background:var(--surface);color:var(--accent);cursor:pointer}
+button:hover{background:var(--accent-soft)}
+button[aria-pressed="true"],button.primary{background:var(--accent);color:var(--surface)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+.row label{font-size:14px}
+.row output{font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+.row input[type=range]{grid-column:1/-1}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0;height:22px}
+select{font:inherit;font-size:14px;padding:4px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--surface);color:var(--ink);max-width:100%}
+.lab{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.status{font-size:14px;padding:8px 12px;border-radius:4px;background:var(--accent-soft);border-left:4px solid var(--accent)}
+.status.crit{border-left-color:var(--crit)} .status.warn{border-left-color:var(--warn)} .status.ok{border-left-color:var(--ok)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{border:1px solid var(--rule);border-left:4px solid var(--rule);border-radius:6px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;min-width:0;background:var(--surface)}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font-family:var(--mono);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile .s{font-size:12px;color:var(--muted)}
+.tile.ok{border-left-color:var(--ok)} .tile.warn{border-left-color:var(--warn)} .tile.crit{border-left-color:var(--crit)} .tile.ac{border-left-color:var(--accent)}
+svg{width:100%;height:auto;display:block}
+.chart{display:flex;flex-direction:column;gap:4px}
+.chart svg{touch-action:none}
+.clegend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted)}
+.clegend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.clegend i.dash{border-top-style:dashed}
+.clegend b.sw{display:inline-block;width:14px;height:10px;vertical-align:middle;margin-right:6px;opacity:.5}
+.readout{font-family:var(--mono);font-size:12px;color:var(--muted);min-height:18px;font-variant-numeric:tabular-nums}
+.gridl{stroke:var(--rule);stroke-width:1} .zero{stroke:var(--muted);stroke-width:1}
+.axt{font-family:var(--mono);font-size:11px;fill:var(--muted)}
+.endl{font-family:var(--body);font-size:11px;fill:var(--ink)}
+.cross{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}
+.lbl{font-family:var(--body);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.eq{font-family:var(--mono);font-size:14px;background:var(--bg);border-radius:4px;padding:8px 10px;line-height:1.7;overflow-x:auto;white-space:nowrap}
+.eq b{color:var(--accent)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.notes p{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:65ch}
+@media (max-width:940px){.main{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Layout: esquema y curva P-δ con áreas a la izquierda, δ(t) y f(t) debajo; escenarios y parámetros a la derecha. */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.ctrl{display:flex;flex-direction:column;gap:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg button{padding:3px 9px;font-size:12px}
+@media (max-width:940px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="col" style="gap:2px"><span class="crumbs"><a href="index.html">The AC power equation</a> · Simulator 3 of 3</span>
+    <h1>Scenarios and stability</h1></div>
+    <div class="formula"><b>Pe = E′·V·sin(δ + φ) / X</b> &nbsp;·&nbsp; 2H·dΔω/dt = Pm − Pe − D·Δω &nbsp;·&nbsp; dδ/dt = ωs·Δω</div>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="main">
+    <section class="panel col" aria-label="Results">
+      <div class="status" id="status" role="status"></div>
+      <svg id="sch" viewBox="0 0 720 150" role="img" aria-label="Generator connected to a strong grid by two lines"></svg>
+      <div class="chart"><h2>Power-angle curve and equal-area criterion</h2>
+        <div class="clegend" id="legpd"></div>
+        <svg id="cpd" viewBox="0 0 720 300"></svg><div class="readout" id="ropd"></div></div>
+      <div class="two">
+        <div class="chart"><h3>Rotor angle δ (°)</h3><svg id="cd" viewBox="0 0 400 200"></svg><div class="readout" id="rod"></div></div>
+        <div class="chart"><h3>Generator frequency (Hz)</h3><svg id="cf" viewBox="0 0 400 200"></svg><div class="readout" id="rof"></div></div>
+      </div>
+    </section>
+
+    <section class="panel ctrl" aria-label="Controls">
+      <h2>Scenarios</h2>
+      <div class="presets" id="presets"></div>
+      <h2>Event at 0.5 s</h2>
+      <label class="lab" for="ev">What happens
+        <select id="ev"><option value="step">Mechanical power increase</option><option value="trip">Loss of a line</option>
+        <option value="fault">Three-phase fault on line 2, cleared by opening it</option><option value="dip">Voltage dip in the grid</option></select></label>
+      <div class="row" id="r_pm1"><label for="pm1">New mechanical power</label><output id="o_pm1"></output><input type="range" id="pm1" min="0.5" max="1.7" step="0.05"></div>
+      <div class="row" id="r_tc"><label for="tc">Duration (clearing time)</label><output id="o_tc"></output><input type="range" id="tc" min="0.02" max="0.5" step="0.01"></div>
+      <div class="seg" id="r_loc" role="group" aria-label="Fault location"><span class="hint">Fault location</span><button type="button" data-v="0">at the generator busbar</button><button type="button" data-v="0.5">at the middle of the line</button></div>
+      <div class="row" id="r_vd"><label for="vd">Grid voltage during the dip</label><output id="o_vd"></output><input type="range" id="vd" min="0" max="0.9" step="0.05"></div>
+      <h2>System</h2>
+      <div class="row"><label for="pm">Initial power Pm</label><output id="o_pm"></output><input type="range" id="pm" min="0.3" max="1.4" step="0.05"></div>
+      <div class="row"><label for="comp">Series compensation of the lines</label><output id="o_comp"></output><input type="range" id="comp" min="0" max="0.6" step="0.05"></div>
+      <div class="row"><label for="pst">Phase shifter φ</label><output id="o_pst"></output><input type="range" id="pst" min="-20" max="20" step="1"></div>
+      <div class="row"><label for="h">Inertia H</label><output id="o_h"></output><input type="range" id="h" min="2" max="10" step="0.5"></div>
+      <div class="row"><label for="dmp">Damping D</label><output id="o_dmp"></output><input type="range" id="dmp" min="0" max="5" step="0.5"></div>
+      <p class="hint">E′ = 1.15 pu, V = 1.00 pu, X′d = 0.25, Xt = 0.15 and each line 0.50 pu. 1000 MVA base, 50 Hz.</p>
+      <h2>Play</h2>
+      <div class="row"><label for="t">Instant</label><output id="o_t"></output><input type="range" id="t" min="0" max="5" step="0.01"></div>
+      <div class="presets"><button type="button" id="play">Play from 0 s</button></div>
+    </section>
+  </div>
+
+  <section class="notes">
+    <div class="panel"><h2>How to read it</h2><p>While the mechanical power exceeds the electrical power the rotor accelerates and δ grows: orange area. When the electrical power exceeds the mechanical one, it brakes: green area. If the available braking is enough to compensate the acceleration before reaching the unstable point, the machine stays in synchronism.</p></div>
+    <div class="panel"><h2>What it calculates</h2><p>A generator modelled as a source E′ behind X′d, connected through a transformer and two lines to a grid of fixed voltage and frequency. It integrates the swing equation every 0.5 ms. The critical clearing time is found by trial.</p></div>
+    <div class="panel"><h2>What it leaves out</h2><p>Voltage and speed regulators, rotor flux dynamics and protections. With D different from zero the equal-area criterion is only approximate. Illustrative parameters.</p></div>
+  </section>
+</div>
+<script>
+/* ===== Utilidades de dibujo ===== */
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs={}, parent, text){ const e=document.createElementNS(SVGNS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]); if(text!==undefined) e.textContent=text; if(parent) parent.appendChild(e); return e; }
+const fmt = (v,d=0) => { if(!isFinite(v)) return '∞'; const r = Math.abs(v) < 0.5*Math.pow(10,-d) ? 0 : v; return r.toFixed(d).replace('-', '−'); };
+const signed = (v,d=0) => { const t = fmt(v,d); return (v>0 && !/^0(,0+)?$/.test(t) ? '+' : '') + t; };
+function niceStep(range, n){ const raw=range/n, p=Math.pow(10,Math.floor(Math.log10(raw))), m=raw/p; return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p; }
+/* Gráfico de líneas genérico. series: [{c, data, dash, short, w}] sobre xs. */
+function lineChart(svg, xs, series, o){
+  const vb=svg.viewBox.baseVal, W=vb.width, H=vb.height, L=o.L??48, R=o.R??120, T=o.T??10, B=o.B??24;
+  svg.innerHTML='';
+  const x0=o.x0??xs[0], x1=o.x1??xs[xs.length-1], y0=o.y0, y1=o.y1;
+  const X=v=>L+(W-L-R)*(v-x0)/(x1-x0), Y=v=>T+(H-T-B)*(y1-Math.max(y0,Math.min(y1,v)))/(y1-y0);
+  if(o.under) o.under(svg,X,Y);
+  const st=o.ystep||niceStep(y1-y0,4);
+  for(let v=Math.ceil(y0/st-1e-9)*st; v<=y1+1e-9; v+=st){
+    el('line',{x1:L,x2:W-R,y1:Y(v),y2:Y(v),class:Math.abs(v)<1e-9?'zero':'gridl'},svg);
+    el('text',{x:L-6,y:Y(v)+4,class:'axt','text-anchor':'end'},svg,fmt(v,o.ydec??0)); }
+  const xst=o.xstep||niceStep(x1-x0,6);
+  for(let v=Math.ceil(x0/xst-1e-9)*xst; v<=x1+1e-9; v+=xst)
+    el('text',{x:X(v),y:H-6,class:'axt','text-anchor':'middle'},svg,fmt(v,o.xdec??0)+(o.xunit||''));
+  if(o.mid) o.mid(svg,X,Y);
+  const ends=[];
+  for(const s of series){
+    let pen=false; const d=s.data.map((v,i)=>{ if(v===null||!isFinite(v)){ pen=false; return ''; } const c=(pen?'L':'M')+X(xs[i]).toFixed(1)+' '+Y(v).toFixed(1); pen=true; return c; }).join('');
+    el('path',{d,fill:'none',stroke:`var(--${s.c})`,'stroke-width':s.w||2,'stroke-dasharray':s.dash?'6 4':'none','stroke-linejoin':'round'},svg);
+    if(s.short && o.ends!==false){ const n=s.data.length-1;
+      el('circle',{cx:X(xs[n]),cy:Y(s.data[n]),r:3.5,fill:`var(--${s.c})`,stroke:'var(--surface)','stroke-width':2},svg);
+      ends.push({y:Y(s.data[n]),t:s.short+(s.endv!==false?' '+fmt(s.data[n],o.edec??o.ydec??0)+(o.unit?' '+o.unit:''):'')}); }
+  }
+  ends.sort((a,b)=>a.y-b.y); for(let i=1;i<ends.length;i++) if(ends[i].y-ends[i-1].y<13) ends[i].y=ends[i-1].y+13;
+  for(const e of ends) el('text',{x:W-R+9,y:e.y+4,class:'endl'},svg,e.t);
+  if(o.over) o.over(svg,X,Y);
+  return {X,Y,L,R,T,B,W,H};
+}
+/* Capa de lectura con cursor */
+function hoverLayer(svg, g, xs, series, ro, txt){
+  const cross=el('line',{y1:g.T,y2:g.H-g.B,class:'cross',style:'display:none'},svg);
+  const dots=series.map(s=>el('circle',{r:4,fill:`var(--${s.c})`,stroke:'var(--surface)','stroke-width':2,style:'display:none'},svg));
+  const hit=el('rect',{x:g.L,y:g.T,width:g.W-g.L-g.R,height:g.H-g.T-g.B,fill:'transparent'},svg);
+  const move=e=>{ const b=svg.getBoundingClientRect(); const px=(e.clientX-b.left)*g.W/b.width;
+    let i=0, best=1e9; for(let k=0;k<xs.length;k++){ const dd=Math.abs(g.X(xs[k])-px); if(dd<best){best=dd;i=k;} }
+    cross.setAttribute('x1',g.X(xs[i])); cross.setAttribute('x2',g.X(xs[i])); cross.style.display='';
+    series.forEach((s,k)=>{ dots[k].setAttribute('cx',g.X(xs[i])); dots[k].setAttribute('cy',g.Y(s.data[i])); dots[k].style.display=''; });
+    ro.textContent=txt(i); };
+  hit.addEventListener('pointermove',move); hit.addEventListener('pointerdown',move);
+  hit.addEventListener('pointerleave',()=>{ cross.style.display='none'; dots.forEach(d=>d.style.display='none'); });
+}
+function arrow(svg, x1,y1,x2,y2, color, w=2.5, head=9){
+  const a=Math.atan2(y2-y1,x2-x1), L=Math.hypot(x2-x1,y2-y1); if(L<1) return;
+  const hx=x2-head*Math.cos(a), hy=y2-head*Math.sin(a);
+  el('line',{x1,y1,x2:hx,y2:hy,stroke:color,'stroke-width':w,'stroke-linecap':'round'},svg);
+  el('polygon',{points:`${x2},${y2} ${hx+head*0.45*Math.sin(a)},${hy-head*0.45*Math.cos(a)} ${hx-head*0.45*Math.sin(a)},${hy+head*0.45*Math.cos(a)}`,fill:color},svg);
+}
+
+/* ===== Modelos compartidos: dos nodos y máquina contra red infinita ===== */
+const D2R = Math.PI/180, R2D = 180/Math.PI;
+
+/* Dos nodos: V1∠δ — (R + jX) — V2∠0. Devuelve potencias en pu. */
+function twoBus(V1, V2, deltaDeg, X, R=0){
+  const d = deltaDeg*D2R, Z2 = R*R + X*X;
+  const a = V1*V1 - V1*V2*Math.cos(d), b = V1*V2*Math.sin(d);
+  const P1 = (R*a + X*b)/Z2, Q1 = (X*a - R*b)/Z2;
+  const c = V1*V2*Math.cos(d) - V2*V2;                 // recibido en el nodo 2
+  const P2 = (R*(-c) + X*b)/Z2 * 1, Q2r = (X*c + R*b)/Z2;
+  // recibido: S2 = V2 I*, con I = (V1 − V2)/Z
+  const Ir = (V1*Math.cos(d) - V2), Ii = V1*Math.sin(d);       // ΔV
+  const Ire = (Ir*R + Ii*X)/Z2, Iim = (Ii*R - Ir*X)/Z2;        // I = ΔV / Z
+  const P2r = V2*Ire, Q2 = -V2*Iim;                            // S2 = V2·conj(I)
+  const I = Math.hypot(Ire, Iim);
+  return {P1, Q1, P2:P2r, Q2, I, Iang:Math.atan2(Iim,Ire)*R2D, dV:Math.hypot(Ir,Ii),
+          loss:P1-P2r, qline:Q1-Q2, Pmax: V1*V2/X};
+}
+
+/* Máquina contra red infinita: E'∠δ — X'd — Xt — [línea 1 ∥ línea 2] — V∠0 */
+const SYS = {E:1.15, V:1.0, Xd:0.25, Xt:0.15, Xl:0.5, H:5, f:50, Pm:0.8, D:1};
+function xLines(s, n1, n2, k){ const x = s.Xl*(1-k); if(n1&&n2) return x/2; if(n1||n2) return x; return Infinity; }
+function xTransfer(s, cfg, phase){
+  const k = cfg.comp||0, Xg = s.Xd + s.Xt;
+  if(phase==='fault' && cfg.ev==='fault'){
+    const xl = s.Xl*(1-k), m = cfg.loc ?? 0;           // falla en la línea 2, a una fracción m desde el generador
+    if(m<=0) return Infinity;                           // en la barra del generador: no se transmite nada
+    return Xg + xl + Xg*xl/(m*xl);
+  }
+  const post = phase==='post' && (cfg.ev==='trip' || cfg.ev==='fault');
+  return Xg + xLines(s, true, !post, k);
+}
+function pe(s, cfg, phase, delta){
+  const X = xTransfer(s, cfg, phase); if(!isFinite(X)) return 0;
+  const V = (phase==='fault' && cfg.ev==='dip') ? s.V*(cfg.vdip??0.5) : s.V;
+  return s.E*V*Math.sin(delta + (cfg.pst||0)*D2R)/X;
+}
+function pmax(s, cfg, phase){ const X=xTransfer(s,cfg,phase); if(!isFinite(X)) return 0;
+  const V=(phase==='fault'&&cfg.ev==='dip')?s.V*(cfg.vdip??0.5):s.V; return s.E*V/X; }
+
+/* Simulación: evento en t0; las fallas y huecos duran tc. */
+function swing(cfg){
+  const s = {...SYS, ...(cfg.sys||{})}, t0=cfg.t0??0.5, tc=cfg.tc??0.1, T=cfg.T??5, dt=0.0005;
+  const Pm0 = s.Pm, Pm1 = cfg.ev==='step' ? (cfg.pm1??1.1) : Pm0;
+  const pre = {...cfg, ev:'none'};
+  // equilibrio inicial (red intacta, con compensación y desfasador)
+  const pmx0 = pmax(s, pre, 'pre'); if(Pm0 > pmx0) return {noEq:true};
+  let d = Math.asin(Pm0/pmx0) - (cfg.pst||0)*D2R, w = 0;
+  const ws = 2*Math.PI*s.f, out = {t:[], d:[], w:[], pe:[], ph:[], pm:[]};
+  let lost = false, tLost = null, dmaxFirst = null, prevW = 0;
+  for(let t=0; t<=T+1e-9; t+=dt){
+    let ph = t<t0 ? 'pre' : ((cfg.ev==='fault'||cfg.ev==='dip') && t<t0+tc) ? 'fault' : 'post';
+    const pm = t<t0 ? Pm0 : Pm1;
+    const p = pe(s, cfg, ph, d);
+    if(Math.round(t/dt)%10===0){ out.t.push(t); out.d.push(d*R2D); out.w.push(w); out.pe.push(p); out.ph.push(ph); out.pm.push(pm); }
+    const dw = (pm - p - s.D*w)/(2*s.H);
+    w += dw*dt; d += ws*w*dt;
+    if(t>t0 && dmaxFirst===null && prevW>0 && w<=0) dmaxFirst = d*R2D;
+    prevW = w;
+    if(d*R2D > 180 && !lost){ lost = true; tLost = t; }
+    if(d*R2D > 400) break;
+  }
+  out.lost = lost; out.tLost = tLost; out.dmaxFirst = dmaxFirst;
+  out.d0 = out.d[0]; out.Pm0=Pm0; out.Pm1=Pm1; out.s=s;
+  // equilibrio final estable de la red posterior (si existe)
+  const pmxPost = pmax(s, cfg, 'post');
+  out.dPost = Pm1 <= pmxPost ? (Math.asin(Pm1/pmxPost) - (cfg.pst||0)*D2R)*R2D : null;
+  out.dUnst = out.dPost!==null ? 180 - out.dPost - 2*(cfg.pst||0) : null;
+  out.fmin = s.f*(1+Math.min(...out.w)); out.fmax = s.f*(1+Math.max(...out.w));
+  return out;
+}
+/* Tiempo crítico de despeje por búsqueda binaria */
+function criticalClearing(cfg){
+  let lo=0.001, hi=1.0;
+  if(!swing({...cfg, tc:hi}).lost) return null;
+  for(let i=0;i<30;i++){ const m=(lo+hi)/2; if(swing({...cfg, tc:m}).lost) hi=m; else lo=m; }
+  return lo;
+}
+
+const S={ev:'fault', pm1:1.1, tc:0.15, loc:0, vd:0.3, pm:0.8, comp:0, pst:0, h:5, dmp:1, t:5, play:false};
+const PRESETS={
+  escalon:['Power increase',{ev:'step',pm1:1.1,pm:0.8,comp:0,pst:0}],
+  'escalon-grande':['Excessive increase',{ev:'step',pm1:1.6,pm:0.8,comp:0,pst:0}],
+  'perdida-linea':['Loss of a line',{ev:'trip',pm:0.8,comp:0,pst:0}],
+  'falla-despejada':['Fault cleared in time',{ev:'fault',tc:0.15,loc:0,pm:0.8,comp:0,pst:0}],
+  'falla-critica':['Fault too long',{ev:'fault',tc:0.25,loc:0,pm:0.8,comp:0,pst:0}],
+  compensacion:['The same fault with compensation',{ev:'fault',tc:0.25,loc:0,pm:0.8,comp:0.4,pst:0}],
+  desfasador:['Phase shifter',{ev:'trip',pm:0.8,comp:0,pst:10}],
+  hueco:['Voltage dip',{ev:'dip',vd:0.3,tc:0.3,pm:0.8,comp:0,pst:0}],
+};
+function cfgOf(){ return {ev:S.ev, pm1:S.pm1, tc:S.tc, loc:S.loc, vdip:S.vd, comp:S.comp, pst:S.pst, sys:{Pm:S.pm, H:S.h, D:S.dmp}}; }
+function build(){
+  for(const k in PRESETS){ const b=document.createElement('button'); b.type='button'; b.textContent=PRESETS[k][0]; b.dataset.k=k;
+    b.addEventListener('click',()=>{ Object.assign(S,{h:5,dmp:1,t:5},PRESETS[k][1]); sync(); run(); }); $('presets').appendChild(b); }
+  $('ev').addEventListener('change',e=>{ S.ev=e.target.value; if(S.ev==='dip'&&S.tc<0.2) S.tc=0.3; sync(); run(); });
+  for(const [id,key] of [['pm1','pm1'],['tc','tc'],['vd','vd'],['pm','pm'],['comp','comp'],['pst','pst'],['h','h'],['dmp','dmp']])
+    $(id).addEventListener('input',e=>{ S[key]=+e.target.value; sync(); run(); });
+  document.querySelectorAll('#r_loc button').forEach(b=>b.addEventListener('click',()=>{ S.loc=+b.dataset.v; sync(); run(); }));
+  $('t').addEventListener('input',e=>{ S.t=+e.target.value; S.play=false; cursor(); });
+  $('play').addEventListener('click',()=>{ S.play=true; S.t=0; last=performance.now(); requestAnimationFrame(loop); });
+}
+function sync(){
+  $('ev').value=S.ev;
+  for(const id of ['pm1','tc','vd','pm','comp','pst','h','dmp']) $(id).value=S[id];
+  $('o_pm1').textContent=fmt(S.pm1,2)+' pu'; $('o_tc').textContent=fmt(S.tc*1000)+' ms'; $('o_vd').textContent=fmt(S.vd,2)+' pu';
+  $('o_pm').textContent=fmt(S.pm,2)+' pu · '+fmt(S.pm*1000)+' MW'; $('o_comp').textContent=fmt(S.comp*100)+' %'; $('o_pst').textContent=signed(S.pst)+'°';
+  $('o_h').textContent=fmt(S.h,1)+' s'; $('o_dmp').textContent=fmt(S.dmp,1);
+  $('r_pm1').style.display=S.ev==='step'?'':'none'; $('r_tc').style.display=(S.ev==='fault'||S.ev==='dip')?'':'none';
+  $('r_loc').style.display=S.ev==='fault'?'':'none'; $('r_vd').style.display=S.ev==='dip'?'':'none';
+  document.querySelectorAll('#r_loc button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===S.loc)));
+  document.querySelectorAll('#presets button').forEach(b=>{ const p=PRESETS[b.dataset.k][1];
+    b.setAttribute('aria-pressed',String(Object.keys(p).every(k=>p[k]===S[k]) && S.h===5 && S.dmp===1)); });
+}
+let R=null, CCT=null, A=null, G={};
+function run(){
+  const cfg=cfgOf(); R=swing(cfg);
+  if(R.noEq){ R=null; $('status').className='status crit'; $('status').textContent='With these data there is no initial equilibrium point: the mechanical power exceeds the maximum the grid can transmit.'; return; }
+  CCT = (S.ev==='fault'||S.ev==='dip') ? criticalClearing(cfg) : null;
+  areas(cfg); drawPD(cfg); drawTime(); scheme(); tiles(); cursor();
+}
+/* Áreas de aceleración y frenado a lo largo de la primera oscilación */
+function areas(cfg){
+  const s=R.s; let acc=0, dec=0, iEnd=R.d.length-1;
+  for(let i=1;i<R.d.length;i++){ if(R.t[i]>0.5 && R.d[i]<R.d[i-1]){ iEnd=i-1; break; } }
+  for(let i=1;i<=iEnd;i++){ const dd=(R.d[i]-R.d[i-1])*D2R, net=R.pm[i]-R.pe[i]; if(R.t[i]<0.5) continue; if(net>0){ if(dec===0) acc+=net*dd; } else dec-=net*dd; if(R.d[i]>180) break; }
+  // frenado disponible en la red final, desde donde termina la aceleración hasta el punto inestable
+  let avail=null;
+  if(R.dPost!==null){ const ph='post'; let a=0;
+    const tEnd = (cfg.ev==='fault'||cfg.ev==='dip') ? 0.5+cfg.tc : 0.5;
+    let iS=R.t.findIndex(t=>t>=tEnd); let dS=Math.max(R.d[Math.max(0,iS)], R.dPost);
+    for(let d=dS; d<R.dUnst; d+=0.1){ const p=pe(s,cfg,ph,d*D2R); if(p>R.Pm1) a+=(p-R.Pm1)*0.1*D2R; }
+    avail=a; }
+  A={acc,dec,avail,iEnd};
+}
+function drawPD(cfg){
+  const s=R.s, DS=Array.from({length:181},(_,i)=>i);
+  const curves=[{c:'s1',ph:'pre',name:'Before the event'}];
+  if(S.ev==='fault'||S.ev==='dip') curves.push({c:'s2',ph:'fault',name:S.ev==='fault'?'During the fault':'During the dip',dash:true});
+  if(S.ev!=='step' && S.ev!=='dip') curves.push({c:'s6',ph:'post',name:'After the event'});
+  const ser=curves.map(cv=>({c:cv.c,dash:cv.dash,data:DS.map(d=>pe(s,cfg,cv.ph,d*D2R))}));
+  const y1=Math.ceil((Math.max(...ser.flatMap(x=>x.data))+0.2)*2)/2;
+  const tr = R.d.map((d,i)=>[d,R.pe[i]]).filter(q=>q[0]>=0 && q[0]<=180);
+  G.pd=lineChart($('cpd'),DS,ser,{x0:0,x1:180,xstep:30,xunit:'°',y0:0,y1,ydec:1,R:24,ends:false,
+    under:(svg,X,Y)=>{
+      // área de frenado disponible
+      if(A.avail!==null){ const tEnd=(S.ev==='fault'||S.ev==='dip')?0.5+S.tc:0.5; const iS=R.t.findIndex(t=>t>=tEnd);
+        const d0=Math.max(R.d[Math.max(0,iS)],R.dPost); let path=`M${X(d0)} ${Y(R.Pm1)}`;
+        for(let d=d0; d<=R.dUnst; d+=0.5) path+=` L${X(d)} ${Y(Math.max(R.Pm1,pe(s,cfg,'post',d*D2R)))}`;
+        path+=` L${X(R.dUnst)} ${Y(R.Pm1)} Z`; el('path',{d:path,fill:'var(--s3)',opacity:.13,stroke:'var(--s3)','stroke-dasharray':'3 3'},svg); }
+      // áreas recorridas
+      for(let i=1;i<=A.iEnd;i++){ if(R.t[i]<0.5) continue; const a=R.d[i-1], b=R.d[i]; if(b<0||a>180) continue;
+        const net=R.pm[i]-R.pe[i];
+        el('path',{d:`M${X(a)} ${Y(R.pm[i])} L${X(a)} ${Y(R.pe[i-1])} L${X(b)} ${Y(R.pe[i])} L${X(b)} ${Y(R.pm[i])} Z`,fill:`var(--${net>0?'s2':'s3'})`,opacity:.45},svg); }
+    },
+    over:(svg,X,Y)=>{
+      el('line',{x1:X(0),x2:X(180),y1:Y(R.Pm0),y2:Y(R.Pm0),stroke:'var(--ink)','stroke-width':1.5,'stroke-dasharray':'6 4'},svg);
+      el('text',{x:X(180)-4,y:Y(R.Pm0)-6,class:'endl','text-anchor':'end'},svg,'Pm = '+fmt(R.Pm0,2));
+      if(R.Pm1!==R.Pm0){ el('line',{x1:X(0),x2:X(180),y1:Y(R.Pm1),y2:Y(R.Pm1),stroke:'var(--ink)','stroke-width':1.5,'stroke-dasharray':'2 3'},svg);
+        el('text',{x:X(180)-4,y:Y(R.Pm1)-6,class:'endl','text-anchor':'end'},svg,'new Pm = '+fmt(R.Pm1,2)); }
+      el('path',{d:tr.map((q,i)=>(i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join(''),fill:'none',stroke:'var(--ink)','stroke-width':1.2,opacity:.55},svg);
+      el('circle',{cx:X(R.d0),cy:Y(R.Pm0),r:4,fill:'var(--surface)',stroke:'var(--ink)','stroke-width':1.5},svg);
+      el('text',{x:X(R.d0),y:Y(R.Pm0)+16,class:'endl','text-anchor':'middle'},svg,'δ₀ '+fmt(R.d0,1)+'°');
+      if(R.dUnst!==null && R.dUnst<180){ el('line',{x1:X(R.dUnst),x2:X(R.dUnst),y1:Y(0),y2:Y(R.Pm1),stroke:'var(--crit)','stroke-dasharray':'3 3'},svg);
+        el('text',{x:X(R.dUnst),y:Y(0)-6,class:'endl','text-anchor':'middle',style:'fill:var(--crit)'},svg,'unstable point '+fmt(R.dUnst,1)+'°'); }
+      G.pdDot=el('circle',{r:6,fill:'var(--ink)',stroke:'var(--surface)','stroke-width':2.5},svg);
+    }});
+  $('legpd').innerHTML=curves.map(cv=>`<span><i class="${cv.dash?'dash':''}" style="border-color:var(--${cv.c})"></i>${cv.name}</span>`).join('')+
+    '<span><b class="sw" style="background:var(--s2)"></b>acceleration</span><span><b class="sw" style="background:var(--s3)"></b>braking</span>';
+}
+function drawTime(){
+  const ts=R.t, last=ts.length-1;
+  const dmax=Math.max(...R.d), dmin=Math.min(...R.d), y1=R.lost?200:Math.ceil((dmax+10)/20)*20, y0=Math.min(0,Math.floor((dmin-10)/20)*20);
+  G.d=lineChart($('cd'),ts,[{c:'s1',data:R.d.map(v=>Math.min(v,y1))}],{x0:0,x1:5,xstep:1,xunit:' s',y0,y1,R:16,ends:false,
+    mid:(svg,X,Y)=>{ if(R.lost && y1>=180){ el('line',{x1:X(0),x2:X(5),y1:Y(180),y2:Y(180),stroke:'var(--crit)','stroke-dasharray':'6 4'},svg); } }});
+  hoverLayer($('cd'),G.d,ts,[{c:'s1',data:R.d}],$('rod'),i=>`t = ${fmt(ts[i],2)} s · δ = ${fmt(R.d[i],1)}° · Pe = ${fmt(R.pe[i],3)} pu`);
+  const f=R.w.map(w=>50*(1+w)), fa=Math.max(0.3,...f.map(v=>Math.abs(v-50))), fy=Math.min(3,Math.ceil(fa*10)/10+0.1);
+  G.f=lineChart($('cf'),ts,[{c:'s4',data:f}],{x0:0,x1:5,xstep:1,xunit:' s',y0:50-fy,y1:50+fy,ydec:1,R:16,ends:false});
+  hoverLayer($('cf'),G.f,ts,[{c:'s4',data:f}],$('rof'),i=>`t = ${fmt(ts[i],2)} s · f = ${fmt(f[i],3)} Hz`);
+  for(const k of ['d','f']){ const svg=$('c'+k); G[k].cur=el('line',{y1:G[k].T,y2:G[k].H-G[k].B,stroke:'var(--ink)','stroke-width':1},svg); }
+}
+function cursor(){
+  if(!R) return; const i=Math.min(R.t.length-1, Math.round(S.t/0.005));
+  $('t').value=S.t; $('o_t').textContent=fmt(S.t,2)+' s';
+  for(const k of ['d','f']){ const x=G[k].X(S.t); G[k].cur.setAttribute('x1',x); G[k].cur.setAttribute('x2',x); }
+  const d=R.d[Math.min(i,R.d.length-1)], p=R.pe[Math.min(i,R.pe.length-1)];
+  if(d>=0&&d<=180){ G.pdDot.style.display=''; G.pdDot.setAttribute('cx',G.pd.X(d)); G.pdDot.setAttribute('cy',G.pd.Y(p)); } else G.pdDot.style.display='none';
+  $('ropd').textContent = (R.lost && (i>=R.d.length-1 || d>180)) ? `t = ${fmt(S.t,2)} s · out of synchronism (δ > 180°)` : `t = ${fmt(S.t,2)} s · δ = ${fmt(d,1)}° · Pe = ${fmt(p,3)} pu · Pm = ${fmt(R.pm[Math.min(i,R.pm.length-1)],2)} pu`;
+}
+function scheme(){
+  const s=$('sch'); s.innerHTML=''; const y1=55, y2=105, post=(S.ev==='trip'||S.ev==='fault');
+  el('circle',{cx:50,cy:80,r:24,fill:'var(--surface)',stroke:'var(--accent)','stroke-width':2.5},s);
+  el('text',{x:50,y:85,class:'lbl','text-anchor':'middle',fill:'var(--accent)'},s,'G');
+  el('text',{x:50,y:128,class:'axt','text-anchor':'middle'},s,'E′ = 1,15');
+  el('path',{d:'M74 80 H150',stroke:'var(--muted)','stroke-width':2},s);
+  el('circle',{cx:165,cy:80,r:14,fill:'none',stroke:'var(--muted)','stroke-width':2},s); el('circle',{cx:183,cy:80,r:14,fill:'none',stroke:'var(--muted)','stroke-width':2},s);
+  el('text',{x:174,y:112,class:'axt','text-anchor':'middle'},s,'Xt 0.15');
+  let x=197;
+  if(S.pst!==0){ el('path',{d:`M197 80 H220`,stroke:'var(--muted)','stroke-width':2},s);
+    el('circle',{cx:232,cy:74,r:10,fill:'none',stroke:'var(--s6)','stroke-width':2},s); el('circle',{cx:232,cy:86,r:10,fill:'none',stroke:'var(--s6)','stroke-width':2},s);
+    el('text',{x:232,y:112,class:'axt','text-anchor':'middle'},s,'φ '+signed(S.pst)+'°'); x=244; }
+  el('path',{d:`M${x} 80 H280`,stroke:'var(--muted)','stroke-width':2},s);
+  el('line',{x1:280,y1:40,x2:280,y2:120,stroke:'var(--ink)','stroke-width':5},s); el('line',{x1:600,y1:40,x2:600,y2:120,stroke:'var(--ink)','stroke-width':5},s);
+  for(const [y,n,open] of [[y1,'Line 1',false],[y2,'Line 2',post]]){
+    el('path',{d:`M280 ${y} H600`,stroke:open?'var(--off)':'var(--s1)','stroke-width':3,'stroke-dasharray':open?'8 6':'none'},s);
+    el('text',{x:330,y:y-8,class:'axt'},s,n+' · X '+fmt(0.5*(1-S.comp),2)+(open?' · opens':''));
+    if(S.comp>0){ el('rect',{x:534,y:y-3,width:14,height:6,fill:'var(--surface)'},s); el('line',{x1:536,y1:y-9,x2:536,y2:y+9,stroke:'var(--s6)','stroke-width':3},s); el('line',{x1:546,y1:y-9,x2:546,y2:y+9,stroke:'var(--s6)','stroke-width':3},s); }
+  }
+  if(S.ev==='fault'){ const fx=280+320*Math.max(0.03,S.loc); el('path',{d:`M${fx-6} ${y2+6} L${fx+4} ${y2+16} L${fx-2} ${y2+18} L${fx+8} ${y2+32}`,fill:'none',stroke:'var(--crit)','stroke-width':2.5},s);
+    el('text',{x:fx+12,y:y2+30,class:'lbl',fill:'var(--crit)'},s,'fault · '+fmt(S.tc*1000)+' ms'); }
+  el('rect',{x:620,y:55,width:80,height:50,rx:6,fill:'var(--surface)',stroke:'var(--muted)','stroke-width':1.5},s);
+  el('text',{x:660,y:77,class:'lbl','text-anchor':'middle',fill:'var(--ink)'},s,'Grid'); el('text',{x:660,y:93,class:'axt','text-anchor':'middle'},s,S.ev==='dip'?`V → ${fmt(S.vd,2)}`:'V = 1,00');
+  el('path',{d:'M600 80 H620',stroke:'var(--muted)','stroke-width':2},s);
+  el('text',{x:150,y:30,class:'axt','text-anchor':'middle'},s,'X′d 0,25');
+}
+function tiles(){
+  const ok=!R.lost, margin = A.avail!==null && A.acc>0 ? (A.avail-A.acc)/A.avail : null;
+  $('tiles').innerHTML=`
+    <div class="tile ${ok?'ok':'crit'}"><span class="k">Result</span><span class="v">${ok?'Stable':'Loses synchronism'}</span><span class="s">${ok?'Maximum δ '+fmt(R.dmaxFirst??Math.max(...R.d),1)+'°':'δ passes 180° at '+fmt(R.tLost,2)+' s'}</span></div>
+    <div class="tile"><span class="k">Initial and final angle</span><span class="v">${fmt(R.d0,1)}° → ${R.dPost!==null&&ok?fmt(R.dPost,1)+'°':'—'}</span><span class="s">equilibrium before and after</span></div>
+    <div class="tile ac"><span class="k">Acceleration area and available braking</span><span class="v">${fmt(A.acc,3)} · ${A.avail!==null?fmt(A.avail,3):'—'}</span><span class="s">${margin!==null?(margin>=0?'margin '+fmt(margin*100)+'%':'braking is missing'):'pu·rad'}</span></div>
+    <div class="tile ${CCT!==null&&S.tc>CCT?'crit':''}"><span class="k">${S.ev==='dip'?'Critical dip duration':'Critical clearing time'}</span><span class="v">${(S.ev==='fault'||S.ev==='dip')?(CCT===null?'> 1 s':fmt(CCT*1000)+' ms'):'—'}</span><span class="s">frequency ${fmt(R.fmin,2)} to ${fmt(R.fmax,2)} Hz</span></div>`;
+  let m, cls=ok?'ok':'crit';
+  const evs={step:`the power increase of ${fmt(R.Pm0,2)} to ${fmt(R.Pm1,2)} pu`, trip:'the loss of line 2', fault:`a fault of ${fmt(S.tc*1000)} ms`, dip:`a dip to ${fmt(S.vd,2)} pu for ${fmt(S.tc*1000)} ms`}[S.ev];
+  if(ok) m=`After ${evs}, the rotor swings up to ${fmt(R.dmaxFirst??Math.max(...R.d),1)}° and returns. The available braking is enough to absorb the acceleration energy.`;
+  else m=`After ${evs}, the acceleration energy exceeds the available braking: δ crosses the unstable point and the machine loses synchronism.`;
+  if(S.ev==='step' && !ok && R.Pm1<pmax(R.s,cfgOf(),'pre')) m+=` Note: the new power (${fmt(R.Pm1,2)} pu) is below the maximum of the curve, but the swing takes it beyond.`;
+  if(S.ev==='fault' && CCT!==null) m+=` The critical clearing time is ${fmt(CCT*1000)} ms.`;
+  $('status').className='status '+cls; $('status').textContent=m;
+}
+let last=performance.now();
+function loop(now){ if(!S.play) return; const dt=(now-last)/1000; last=now; S.t=Math.min(5,S.t+dt*0.5); cursor(); if(S.t>=5){ S.play=false; return; } requestAnimationFrame(loop); }
+function fromHash(){ const k=location.hash.slice(1); if(PRESETS[k]) Object.assign(S,{h:5,dmp:1,t:5},PRESETS[k][1]); }
+build(); fromHash(); sync(); run();
+addEventListener('hashchange',()=>{ fromHash(); sync(); run(); });
+</script>
+</body>
+</html>
